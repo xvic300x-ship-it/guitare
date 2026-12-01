@@ -306,7 +306,7 @@
     <div id="gBoard" class="fb-wrap"></div>
     <h3 style="margin-top:14px">Accords de la gamme — clique pour entendre</h3>
     <div class="chipscales" id="gChords"></div>
-    <div class="hint">Rond rouge = tonique de la gamme · ronds jaunes = autres notes de la gamme. Clique sur une note pour l'entendre, sur un accord pour l'écouter.</div>
+    <div class="hint">Rond rouge = tonique de la gamme · ronds jaunes = autres notes de la gamme. Clique sur une note pour l'entendre, sur un accord pour l'écouter. Les accords augmentés sont symétriques : même ensemble de notes depuis plusieurs toniques, donc même son — un seul exemplaire est affiché par ensemble de notes.</div>
   </div>
 </section>
 </div>
@@ -1261,11 +1261,19 @@ function renderScaleTab(){
       title: noteName(pc) + " — " + (pc === GTAB.root ? "tonique" : "degré " + (idx + 1)),
     };
   });
-  // Accords compatibles avec la gamme
+  // Accords compatibles avec la gamme (accords symétriques dédoublonnés)
   const box = el("gChords");
   box.innerHTML = "";
   const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII"];
-  triadsInScale(GTAB.root, sd.steps).forEach(function(ch){
+  const seenCh = new Set();
+  let hiddenCh = 0;
+  const chords = triadsInScale(GTAB.root, sd.steps).filter(function(ch){
+    const sig = ch.tones.map(t => (ch.root + t) % 12).sort((a, b) => a - b).join(",");
+    if (seenCh.has(sig)){ hiddenCh++; return false; }
+    seenCh.add(sig);
+    return true;
+  });
+  chords.forEach(function(ch){
     const deg = pcs.indexOf(ch.root);
     let num = "";
     if (deg >= 0 && pcs.length === 7){
@@ -1285,6 +1293,13 @@ function renderScaleTab(){
     });
     box.appendChild(b);
   });
+  if (hiddenCh > 0){
+    const note = document.createElement("div");
+    note.className = "hint";
+    note.style.marginTop = "8px";
+    note.textContent = hiddenCh + " accord(s) en double non affichés : les accords augmentés sont symétriques : depuis une autre tonique de la gamme on retrouve exactement les mêmes notes, donc le même son."
+    box.appendChild(note);
+  }
 }
 
 function switchTab(tab){
