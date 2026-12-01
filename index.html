@@ -156,7 +156,8 @@
 <section>
   <div class="panel">
     <h3>Style</h3>
-    <div class="row" id="genreChips" style="margin-bottom:14px"></div>
+    <div class="row" id="genreChips" style="margin-bottom:8px"></div>
+    <div class="hint" style="margin:0 0 14px">Tu vois souvent les mêmes accords ? C'est normal : l'harmonisation de la gamme majeure (I ii iii IV V vi vii) explique la grande majorité des chansons. Pour renouveler les couleurs, essaie les extensions (6, 9, maj9, m9, 7sus4), le demi-diminu (m7♭5), le cycle de quartes, la mineure harmonique (i–iv–V) ou les gammes exotiques de l'onglet Gamme (tonne entière, diminuée, alterée). D'après le cours « Absolutely Understand Guitar » de Scotty West.</div>
     <h3>Progressions — clique pour charger ; « Aléatoire » pioche parmi celles du style</h3>
     <div class="progs" id="progList"></div>
     <div class="row" style="margin-top:14px">
@@ -229,6 +230,7 @@
       <button class="btn" id="btnNext">▶</button>
       <span style="width:1px;height:24px;background:var(--border);margin:0 4px"></span>
       <button class="btn" id="btnStrum">Séquence complète</button>
+      <button class="btn" id="btnArp">Arpège</button>
       <span style="width:1px;height:24px;background:var(--border);margin:0 4px"></span>
       <button class="btn" id="btnFormePrev">◀</button>
       <span class="counter" id="formeCounter">Forme 1 / 1</span>
@@ -309,9 +311,9 @@ const NOTE_LATIN = ["Do","Do#","Ré","Ré#","Mi","Fa","Fa#","Sol","Sol#","La","L
 const NOTE_ANGLO = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 const TUNING = [40,45,50,55,59,64];
 const MODE_OFFSETS = { maj: [0,2,4,5,7,9,11], min: [0,2,3,5,7,8,10] };
-const QUALITY_TONES = { "": [0,4,7], "m": [0,3,7], "7": [0,4,7,10], "m7": [0,3,7,10], "maj7": [0,4,7,11], "dim": [0,3,6], "5": [0,7], "add9": [0,2,4,7], "sus2": [0,2,7], "sus4": [0,5,7] };
-const QUALITY_SUFFIX = { "": "", "m": "m", "7": "7", "m7": "m7", "maj7": "maj7", "dim": "dim", "5": "5", "add9": "add9", "sus2": "sus2", "sus4": "sus4", "aug": "aug" };
-const QUALITY_LABEL = { "": "majeur", "m": "mineur", "7": "dominante 7", "m7": "mineur 7", "maj7": "majeur 7", "dim": "diminué", "5": "power chord", "add9": "add9 (neuvième ajoutée)", "sus2": "sustenu 2", "sus4": "sustenu 4" };
+const QUALITY_TONES = { "": [0,4,7], "m": [0,3,7], "7": [0,4,7,10], "m7": [0,3,7,10], "maj7": [0,4,7,11], "dim": [0,3,6], "5": [0,7], "add9": [0,2,4,7], "sus2": [0,2,7], "sus4": [0,5,7], "aug": [0,4,8], "6": [0,4,7,9], "m6": [0,3,7,9], "9": [0,2,4,7,10], "maj9": [0,2,4,7,11], "m9": [0,2,3,7,10], "7sus4": [0,5,7,10], "dim7": [0,3,6,9], "m7b5": [0,3,6,10] };
+const QUALITY_SUFFIX = { "": "", "m": "m", "7": "7", "m7": "m7", "maj7": "maj7", "dim": "dim", "5": "5", "add9": "add9", "sus2": "sus2", "sus4": "sus4", "aug": "aug", "6": "6", "m6": "m6", "9": "9", "maj9": "maj9", "m9": "m9", "7sus4": "7sus4", "dim7": "dim7", "m7b5": "m7\u266d5" };
+const QUALITY_LABEL = { "": "majeur", "m": "mineur", "7": "dominante 7", "m7": "mineur 7", "maj7": "majeur 7", "dim": "diminué", "5": "power chord", "add9": "add9 (neuvième ajoutée)", "sus2": "sustenu 2", "sus4": "sustenu 4", "aug": "augmenté", "6": "sixte ajoutée", "m6": "mineur 6", "9": "neuvième (dominante)", "maj9": "majeur 9", "m9": "mineur 9", "7sus4": "sept sus4", "dim7": "diminué 7", "m7b5": "demi-diminu (m7\u266d5)" };
 const SCALES = [
   {name:"majeure (ionienne)", steps:[0,2,4,5,7,9,11]},
   {name:"mineure naturelle (éolienne)", steps:[0,2,3,5,7,8,10]},
@@ -325,6 +327,11 @@ const SCALES = [
   {name:"pentatonique majeure", steps:[0,2,4,7,9]},
   {name:"pentatonique mineure", steps:[0,3,5,7,10]},
   {name:"blues", steps:[0,3,5,6,7,10]},
+  {name:"tonne entière", steps:[0,2,4,6,8,10]},
+  {name:"diminuée (½-T)", steps:[0,1,3,4,6,7,9,10]},
+  {name:"lydienne ♭7", steps:[0,2,4,6,7,9,10]},
+  {name:"mixolydienne ♭13", steps:[0,2,4,5,7,8,10]},
+  {name:"alterée", steps:[0,1,3,4,6,8,10]},
 ];
 const SHAPES = {
   "5": {
@@ -358,7 +365,7 @@ const SHAPES = {
     r4: {rel:[null,null,0,2,2,2], fing:[null,null,1,2,2,2]}
   },
   "add9": {
-    r6: {rel:[0,null,3,2,1,3], fing:[1,null,3,2,1,4]},
+    r6: {rel:[0,null,2,1,0,2], fing:[1,null,3,2,1,3]},
     r5: {rel:[null,0,2,4,2,0], fing:[null,1,2,4,3,1]}
   },
   "sus2": {
@@ -369,7 +376,37 @@ const SHAPES = {
   },
   "dim": {
     r6: {rel:[0,1,2,0,null,null], fing:[1,2,4,1,null,null]},
-    r5: {rel:[null,0,1,2,0,null], fing:[null,1,2,4,1,null]}
+    r5: {rel:[null,0,1,2,1,null], fing:[null,1,2,3,2,null]}
+  },
+  "6": {
+    r6: {rel:[0,2,2,1,2,0], fing:[1,3,3,2,3,1]},
+    r5: {rel:[null,0,2,2,2,2], fing:[null,1,3,3,3,3]}
+  },
+  "m6": {
+    r6: {rel:[0,2,2,0,2,0], fing:[1,2,2,1,2,1]},
+    r5: {rel:[null,0,2,2,1,2], fing:[null,1,3,3,2,3]}
+  },
+  "9": {
+    r6: {rel:[0,2,0,1,0,2], fing:[1,3,1,2,1,3]},
+    r5: {rel:[null,0,-1,0,0,null], fing:[null,2,1,3,4,null]}
+  },
+  "maj9": {
+    r6: {rel:[0,2,1,1,0,2], fing:[1,3,2,2,1,3]}
+  },
+  "m9": {
+    r6: {rel:[0,2,0,0,0,2], fing:[1,2,1,1,1,3]}
+  },
+  "7sus4": {
+    r6: {rel:[0,2,2,2,3,0], fing:[1,2,2,2,4,1]},
+    r5: {rel:[null,0,2,0,3,0], fing:[null,1,3,1,4,1]}
+  },
+  "dim7": {
+    r6: {rel:[0,1,2,0,2,0], fing:[1,2,3,1,4,1]},
+    r5: {rel:[null,0,1,2,1,2], fing:[null,1,2,3,2,3]}
+  },
+  "m7b5": {
+    r6: {rel:[0,1,2,0,3,0], fing:[1,2,3,1,4,1]},
+    r5: {rel:[null,0,1,2,1,3], fing:[null,1,2,3,2,4]}
   },
 };
 const FORM_NAMES = ["forme Mi (corde 6)", "forme La (corde 5)", "forme Ré (corde 4)"];
@@ -384,6 +421,8 @@ const GENRES = [
     {name:"I–VII–IV (stade)", mode:"maj", deg:["I","VII","IV"]},
     {name:"vi–V–IV–iii (descente)", mode:"maj", deg:["vi","V","IV","iii"]},
     {name:"i–VI–iv (mélancolie)", mode:"min", deg:["i","VI","iv"]},
+    {name:"I9–IV (groove 9)", mode:"maj", deg:["I9","IV"]},
+    {name:"I6–IV–I–V (années 60)", mode:"maj", deg:["I6","IV","I","V"]},
   ]},
   {name:"Blues", progs:[
     {name:"12 mesures (quick change)", mode:"maj", deg:["I7","IV7","I7","I7","IV7","IV7","I7","I7","V7","IV7","I7","V7"]},
@@ -392,6 +431,8 @@ const GENRES = [
     {name:"Dominantes I7–IV7 (jam)", mode:"maj", deg:["I7","IV7"]},
     {name:"8 mesures (turnaround)", mode:"maj", deg:["I7","V7","IV7","I7","V7","I7","V7"]},
     {name:"i7–VI7–i7–V7 (turnaround mineur)", mode:"min", deg:["i7","VI7","i7","V7"]},
+    {name:"i–iv–V (mineure harmonique)", mode:"min", deg:["i","iv","V"]},
+    {name:"I7sus4–IV7 (jam suspendu)", mode:"maj", deg:["I7sus4","IV7"]},
   ]},
   {name:"Metal", progs:[
     {name:"i–VI–VII (épique)", mode:"min", power:true, deg:["i","VI","VII"]},
@@ -412,6 +453,9 @@ const GENRES = [
     {name:"ii7–IV–Imaj7 (cosy)", mode:"maj", deg:["ii7","IV","Imaj7"]},
     {name:"I–vi–iii–IV (Pachelbel pop)", mode:"maj", deg:["I","vi","iii","IV"]},
     {name:"IV–iii–ii7–I (descente douce)", mode:"maj", deg:["IV","iii","ii7","I"]},
+    {name:"I6–IV–V–I6 (couleur sixte)", mode:"maj", deg:["I6","IV","V","I6"]},
+    {name:"Imaj9–IVmaj7 (lounge)", mode:"maj", deg:["Imaj9","IVmaj7"]},
+    {name:"IV9–I6 (rebond 9/6)", mode:"maj", deg:["IV9","I6","IV9","I6"]},
   ]},
   {name:"Jazz", progs:[
     {name:"ii7–V7–Imaj7 (c'est ça le jazz)", mode:"maj", deg:["ii7","V7","Imaj7"]},
@@ -421,6 +465,9 @@ const GENRES = [
     {name:"ii°–V7–i7 (mineur)", mode:"min", deg:["iidim","V7","i7"]},
     {name:"Imaj7–VI7–ii7–V7 (avec dominantes)", mode:"maj", deg:["Imaj7","VI7","ii7","V7"]},
     {name:"Imaj7–ii7–iii7–IVmaj7 (escalier)", mode:"maj", deg:["Imaj7","ii7","iii7","IVmaj7"]},
+    {name:"I–IV–VII7–III7–VI7–II7–V7 (cycle de quartes)", mode:"maj", deg:["I","IV","VII7","III7","VI7","II7","V7"]},
+    {name:"III7–VI7–II7–V7 (pont rythmique)", mode:"maj", deg:["III7","VI7","II7","V7"]},
+    {name:"ii°7–V7–i7 (mineur dim)", mode:"min", deg:["iidim7","V7","i7"]},
   ]},
   {name:"Folk / Country", progs:[
     {name:"I–IV–I–V (campfire)", mode:"maj", deg:["I","IV","I","V"]},
@@ -430,12 +477,15 @@ const GENRES = [
     {name:"vi–iii–IV–I (cascade)", mode:"maj", deg:["vi","iii","IV","I"]},
     {name:"i–VII–VI (grave)", mode:"min", deg:["i","VII","VI"]},
     {name:"I–V–vi–iii–IV (canon de Pachelbel)", mode:"maj", deg:["I","V","vi","iii","IV"]},
+    {name:"I6–vi–IV–V (berceuse 6)", mode:"maj", deg:["I6","vi","IV","V"]},
   ]},
   {name:"Funk / Soul", progs:[
     {name:"I7–IV7 (mixolydien)", mode:"maj", deg:["I7","IV7"]},
     {name:"ii7–V7 (groove majeur)", mode:"maj", deg:["ii7","V7"]},
     {name:"i7–iv7 (dorien)", mode:"min", deg:["i7","iv7"]},
     {name:"i7–IV7 (dorien, Oye Como Va)", mode:"min", deg:["i7","IV7"]},
+    {name:"I9–IV9 (vamp funk 9)", mode:"maj", deg:["I9","IV9"]},
+    {name:"i9–IV9 (dorien 9)", mode:"min", deg:["i9","IV9"]},
   ]},
   {name:"Shoegaze", progs:[
     {name:"I–VII–IV (mur de son, lent)", mode:"maj", deg:["I","VII","IV"]},
@@ -446,6 +496,7 @@ const GENRES = [
     {name:"ii7–IVadd9–Imaj7 (nappe)", mode:"maj", deg:["ii7","IVadd9","Imaj7"]},
     {name:"I–vi–IV–IV (réverb)", mode:"maj", deg:["I","vi","IV","IV"]},
     {name:"i–VII–VI–VII (brume)", mode:"min", deg:["i","VII","VI","VII"]},
+    {name:"Imaj9–IV6 (voile 9)", mode:"maj", deg:["Imaj9","IV6"]},
   ]},
 ];
 const ICON_PLAY = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21"/></svg>';
@@ -461,7 +512,7 @@ function scalePcs(rootPc, steps){ return steps.map(s => (rootPc + s) % 12); }
 function midiFreq(m){ return 440 * Math.pow(2, (m - 69) / 12); }
 
 function parseToken(tk, mode, tonic, power){
-  const m = tk.match(/^([IiVv]+)(add9|sus4|sus2|dim|maj7|7|5)?$/);
+  const m = tk.match(/^([IiVv]+)(add9|sus4|sus2|7sus4|m7b5|dim7|maj9|maj7|m6|m9|dim|9|7|6|5)?$/);
   if (!m) return null;
   const num = m[1].toUpperCase();
   const idx = {I:0, II:1, III:2, IV:3, V:4, VI:5, VII:6}[num];
@@ -470,6 +521,8 @@ function parseToken(tk, mode, tonic, power){
   let q;
   if (power) q = "5";
   else if (m[2] === "7") q = isMin ? "m7" : "7";
+  else if (m[2] === "9") q = isMin ? "m9" : "9";
+  else if (m[2] === "6") q = isMin ? "m6" : "6";
   else if (m[2]) q = m[2];
   else q = isMin ? "m" : "";
   return {
@@ -544,9 +597,11 @@ function getVoicings(root, q){
     const f6 = (root + 12 - 4) % 12;
     const f5 = (root + 12 - 9) % 12;
     const f4 = (root + 12 - 2) % 12;
-    if (set.r6) out.push(makeVoicing(set.r6, f6, 0, "f"));
-    if (set.r5) out.push(makeVoicing(set.r5, f5, 1, "f"));
-    if (set.r4) out.push(makeVoicing(set.r4, f4, 2, "f"));
+    const raw = [];
+    if (set.r6) raw.push(makeVoicing(set.r6, f6, 0, "f"));
+    if (set.r5) raw.push(makeVoicing(set.r5, f5, 1, "f"));
+    if (set.r4) raw.push(makeVoicing(set.r4, f4, 2, "f"));
+    raw.filter(v => v.pos.every(p => !p || p.fret >= 0 && p.fret <= 22)).forEach(v => out.push(v));
   }
   partialVoicings(root, q).forEach(v => out.push(v));
   const seen = new Set();
@@ -634,6 +689,16 @@ function strum(chord, when){
   v.pos.forEach((p, si) => {
     if (!p) return;
     playNote(TUNING[si] + p.fret, (when || 0) + si * 0.045, 1.3);
+  });
+}
+function arpeggio(chord, when){
+  const v = currentVoicing(chord);
+  if (!v) return;
+  let n = 0;
+  v.pos.forEach((p, si) => {
+    if (!p) return;
+    playNote(TUNING[si] + p.fret, (when || 0) + n * 0.28, 0.9);
+    n++;
   });
 }
 
@@ -1445,6 +1510,10 @@ if (typeof document !== "undefined"){
   });
   el("btnFormePrev").addEventListener("click", function(){
     stepForme(-1);
+  });
+  el("btnArp").addEventListener("click", function(){
+    stopPlay();
+    arpeggio(state.prog.chords[state.ci], 0);
   });
   el("btnStrum").addEventListener("click", function(){
     stopPlay();
