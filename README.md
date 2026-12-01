@@ -2,7 +2,8 @@
 
 Outil web interactif pour composer et improviser à la guitare :
 
-- **7 styles** : Rock, Blues, Metal, Pop, Jazz, Folk/Country, Funk/Soul
+- **Onglets** : « Progressions d'accords » (styles, progressions, fretboards) et « Gamme » (explorateur : choisis une gamme + une tonique, le fretboard affiche les notes, la formule en tons et en degrés chiffrés, et les accords de la gamme avec numéros romains)
+- **8 styles** : Rock, Blues, Metal, Pop, Jazz, Folk/Country, Funk/Soul, Shoegaze
 - **Bibliothèque de progressions** classiques par style (I–IV–V, vi–IV–I–V, blues en 12 mesures, i–VI–VII métallique, ii7–V7–Imaj7…)
 - Clique directement sur une progression pour la charger, ou lance l'**aléatoire** pour t'entraîner
 - **Accords avec doigts** : premier fretboard montrant l'emplacement des doigts (1–4), fondamentale en rouge, + diagramme d'accord vertical (positions standard formes Mi/La, power chords)
@@ -17,9 +18,15 @@ Outil web interactif pour composer et improviser à la guitare :
 - **Thème clair ou sombre** : réglage persistant dans le navigateur
 - Style **Shoegaze** : mur de son, voiles Imaj7–IVadd9, rêverie, nappes, réverb I–vi–IV–IV, brume i–VII–VI–VII
 - **Progressions supplémentaires** inspirées du recueil *Progressions Classics Vol. 1* (Jeffrey Kunde) : les 3 familles classiques (I–vi–IV–V, I–V–vi–IV, I–IV–V) déclinées, Pachelbel pop I–vi–iii–IV et canon I–V–vi–iii–IV, turnarounds, escaliers jazz
-- **Accords vérifiés jouables** : audit automatique — aucun accord ne demande plus de 4 doigts (Fa add9 corrigé)
+- **Accords vérifiés jouables** : audit automatique — aucun accord ne demande plus de 4 doigts, toutes les notes de chaque forme vérifiées par script
+- **Riche palette d'accords** : extensions 6, m6, 9, maj9, m9, 7sus4, dim7, m7♭5 (demi-diminu) en plus des accords classiques — d'après le cours *Absolutely Understand Guitar* (Scotty West) ; un bouton **Arpège** joue les notes de l'accord une par une
+- **Nouvelles progressions pour sortir des mêmes accords** : cycle de quartes I–IV–VII7–III7–VI7–II7–V7 et pont rythmique III7–VI7–II7–V7 (jazz), vamp funk I9–IV9, i–iv–V mineure harmonique, couleurs 6/9 (I6–IV–V–I6, IV9–I6), Imaj9–IVmaj7, jam suspendu I7sus4–IV7…
+- **Gammes exotiques** dans l'explorateur : tonne entière, diminuée (½-T), lydienne ♭7, mixolydienne ♭13, alterée
+- **Favoris complets** : la forme choisie de chaque accord est sauvegardée avec le favori et restaurée au chargement
+- **Fretboard adaptatif** : s'affiche sans barre de défilement, sur un écran comme sur l'autre
 
 ## Utilisation
 
 Fichier unique, sans dépendance : ouvrir `index.html` dans un navigateur.
+Les ajouts issus des deux recueils (*Progressions Classics Vol. 1* de Jeffrey Kunde et *Absolutely Understand Guitar* de Scotty West) sont signalés ici et peuvent être retirés sur demande.
 Site en ligne : https://xvic300x-ship-it.github.io/guitare/
