@@ -2,7 +2,9 @@
 
 Outil web interactif pour composer et improviser à la guitare :
 
-- **Onglets** : « Progressions d'accords » (styles, progressions, fretboards) et « Gamme » (explorateur : choisis une gamme + une tonique, le fretboard affiche les notes, la formule en tons et en degrés chiffrés, et les accords de la gamme avec numéros romains)
+- **Onglets** : « Progressions d'accords » (styles, progressions, fretboards), « Gamme » (explorateur : choisis une gamme + une tonique, le fretboard affiche les notes, la formule en tons et en degrés chiffrés, et les accords de la gamme avec numéros romains) et « Créer une progression »
+- **Créateur de progression** : bibliothèque des 216 accords (12 toniques × 18 types, tous jouables), glisser-déposer dans ta suite à l'endroit exact où tu veux (ou clic pour ajouter, flèches ‹ › pour déplacer, × pour retirer), lecture au tempo choisi et fretboard des doigts sous la suite
+- **Son de guitare réaliste** : synthèse Karplus-Strong (corde pincée calculée en temps réel) — chaque note s'entend avec l'attaque et le sustain d'une vraie corde, plus de « bip » court
 - **8 styles** : Rock, Blues, Metal, Pop, Jazz, Folk/Country, Funk/Soul, Shoegaze
 - **Bibliothèque de progressions** classiques par style (I–IV–V, vi–IV–I–V, blues en 12 mesures, i–VI–VII métallique, ii7–V7–Imaj7…)
 - Clique directement sur une progression pour la charger, ou lance l'**aléatoire** pour t'entraîner
