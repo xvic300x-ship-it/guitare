@@ -138,16 +138,23 @@
   .tab{background:var(--panel);border:1px solid var(--border);border-radius:10px 10px 0 0;padding:10px 20px;font-size:15px;font-weight:600;cursor:pointer;border-bottom:none;opacity:.55}
   .tab:hover{opacity:.85}
   .tab.selected{background:var(--panel2);border-color:var(--accent);opacity:1;color:var(--accent)}
-  .lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:6px;max-height:300px;overflow-y:auto;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--bg)}
-  .libch{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:6px 8px;cursor:grab;text-align:center}
+  .lib{max-height:340px;overflow-y:auto;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--bg)}
+  .libhead{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin:8px 2px 5px}
+  .libhead:first-child{margin-top:0}
+  .libgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+  .libch{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:6px 8px;cursor:pointer;text-align:center}
   .libch:hover{border-color:var(--accent)}
-  .libch:active{cursor:grabbing}
   .libch b{font-size:14px;display:block}
   .libch small{display:block;font-size:10px;color:var(--muted);margin-top:2px}
+  .libctl{display:flex;gap:4px;justify-content:center;margin-top:5px}
+  .libctl button{background:var(--panel);border:1px solid var(--border);border-radius:5px;font-size:11px;line-height:1;padding:3px 8px;cursor:pointer;color:var(--muted)}
+  .libctl button:hover{border-color:var(--accent);color:var(--text)}
+  .libctl button.add{color:var(--accent);font-weight:700}
   .seq{display:flex;flex-wrap:wrap;gap:8px;min-height:78px;border:2px dashed var(--border);border-radius:10px;padding:10px;align-items:center;background:var(--bg)}
   .seq.dragover{border-color:var(--accent)}
   .seq-empty{color:var(--muted);font-size:13px;padding:8px}
-  .seqit{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:6px 9px;cursor:grab;min-width:66px;text-align:center}
+  .seqit{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:6px 9px;cursor:grab;min-width:66px;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none}
+  .seqit.dragging{opacity:.55;border-style:dashed}
   .seqit:hover{border-color:var(--accent)}
   .seqit.sel{border-color:var(--accent);background:#2c2a1e}
   body.light .seqit.sel{background:#ffe9c2}
@@ -339,11 +346,12 @@
   <div class="panel">
     <h3>Bibliothèque d'accords</h3>
     <div class="row">
+      <label class="ctl">Ambiance <select id="cMoodSel"></select></label>
       <label class="ctl">Tonique <select id="cRootSel"></select></label>
       <label class="ctl">Type d'accord <select id="cQualSel"></select></label>
     </div>
     <div class="lib" id="chordLib"></div>
-    <div class="hint">Clique un accord pour l'ajouter à la fin de ta suite, ou glisse-le directement dans la zone « Ma progression », à l'endroit exact où tu veux le placer.</div>
+    <div class="hint">Clique sur un accord (ou le bouton Écouter) pour l'entendre avant de choisir. Le bouton Ajouter l'ajoute à la fin de ta suite, ou glisse-le directement dans la zone « Ma progression », à l'endroit exact où tu veux le placer.</div>
   </div>
 </section>
 
@@ -368,7 +376,7 @@
         <button class="btn" id="btnClearSeq">Vider</button>
       </label>
     </div>
-    <div class="hint">Glisse les accords pour les réordonner où tu veux dans la suite. Clique un accord pour le sélectionner et voir comment le jouer ci-dessous · ‹ et › le déplacent · × le retire · double-clic pour le retirer aussi.</div>
+    <div class="hint">Clique-maintenu puis relâche plus loin pour déplacer un accord où tu veux dans la suite. Clique simplement un accord pour le sélectionner et voir comment le jouer ci-dessous · ‹ et › le déplacent · × le retire · double-clic pour le retirer aussi.</div>
   </div>
 </section>
 
@@ -1449,8 +1457,18 @@ function switchTab(tab){
 }
 
 /* ==================== Créateur de progression ==================== */
-const BUILDER = { seq: [], ci: 0, bpm: 90, beats: 4, playing: false, timer: null };
+const BUILDER = { seq: [], ci: 0, bpm: 90, beats: 4, playing: false, timer: null, uid: 0 };
 let dragData = null;
+let suppressClick = false;
+
+const MOODS = [
+  { id: "joyeux", name: "Joyeux et lumineux", quals: ["", "6", "add9", "maj7", "maj9"] },
+  { id: "melancolique", name: "Mélancolique", quals: ["m", "m7", "m9", "m6"] },
+  { id: "flottant", name: "Flottant et suspendu", quals: ["sus2", "sus4", "7sus4"] },
+  { id: "groove", name: "Groove et blues", quals: ["7", "9"] },
+  { id: "tendu", name: "Tendu et dramatique", quals: ["dim", "dim7", "m7b5", "aug"] },
+  { id: "brut", name: "Brut et rock", quals: ["5"] }
+];
 
 function makeChord(root, q){
   const c = { root: root, quality: q, tones: QUALITY_TONES[q], voiSel: 0 };
@@ -1459,34 +1477,99 @@ function makeChord(root, q){
 }
 function chordLabel(c){ return noteName(c.root) + QUALITY_SUFFIX[c.quality]; }
 
+function makeLibChip(r, q){
+  const c = makeChord(r, q);
+  if (!c.voicings.length) return null;
+  const b = document.createElement("div");
+  b.className = "libch";
+  b.draggable = true;
+  b.dataset.root = String(r);
+  b.dataset.qual = q;
+  b.innerHTML = "<b>" + chordLabel(c) + "</b><small>" +
+    c.tones.map(t => noteName((r + t) % 12)).join(" · ") + "</small>" +
+    "<span class='libctl'>" +
+    "<button type='button' data-act='play' title='Écouter " + chordLabel(c) + "'>" + ICON_STRUM + "</button>" +
+    "<button type='button' data-act='add' class='add' title='Ajouter " + chordLabel(c) + " à la suite'>+ Ajouter</button>" +
+    "</span>";
+  b.title = "Clique pour écouter · bouton + Ajouter pour l'ajouter à la suite (ou glisser)";
+  b.addEventListener("click", function(e){
+    const act = e.target.dataset && e.target.dataset.act;
+    if (act === "add"){
+      stopSeq(); applyInsert({ from: "lib", root: r, quality: q }, BUILDER.seq.length);
+    } else {
+      stopSeq();
+      strum(c, 0, 1.8, 0.32);
+    }
+  });
+  b.addEventListener("dragstart", function(e){
+    dragData = { from: "lib", root: r, quality: q };
+    try{ e.dataTransfer.setData("text/plain", r + ":" + q); e.dataTransfer.effectAllowed = "copy"; }catch(err){}
+  });
+  return b;
+}
+
+function libGridFor(r, q){
+  const grid = document.createElement("div");
+  grid.className = "libgrid";
+  [0,1,2,3,4,5,6,7,8,9,10,11].forEach(function(rr){
+    if (r !== null && rr !== r) return;
+    const chip = makeLibChip(rr, q);
+    if (chip) grid.appendChild(chip);
+  });
+  return grid;
+}
+
 function renderLib(){
   const host = el("chordLib");
   host.innerHTML = "";
+  const ms = el("cMoodSel") ? el("cMoodSel").value : "all";
   const rs = el("cRootSel").value;
   const qs = el("cQualSel").value;
-  const roots = rs === "all" ? [0,1,2,3,4,5,6,7,8,9,10,11] : [Number(rs)];
-  const quals = qs === "all" ? Object.keys(QUALITY_TONES) : [qs];
-  roots.forEach(function(r){
-    quals.forEach(function(q){
-      const c = makeChord(r, q);
-      if (!c.voicings.length) return;
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "libch";
-      b.draggable = true;
-      b.dataset.root = String(r);
-      b.dataset.qual = q;
-      b.innerHTML = "<b>" + chordLabel(c) + "</b><small>" +
-        c.tones.map(t => noteName((r + t) % 12)).join(" · ") + "</small>";
-      b.title = "Ajouter " + chordLabel(c) + " à la suite (ou glisser)";
-      b.addEventListener("click", function(){ stopSeq(); applyInsert({ from: "lib", root: r, quality: q }, BUILDER.seq.length); });
-      b.addEventListener("dragstart", function(e){
-        dragData = { from: "lib", root: r, quality: q };
-        try{ e.dataTransfer.setData("text/plain", r + ":" + q); e.dataTransfer.effectAllowed = "copy"; }catch(err){}
+  const r = rs === "all" ? null : Number(rs);
+  const allQuals = Object.keys(QUALITY_TONES);
+  const qualsFor = function(qualFilter){
+    return qualFilter === "all" ? allQuals : [qualFilter];
+  };
+  const addMoodGroup = function(mood){
+    const head = document.createElement("div");
+    head.className = "libhead";
+    head.textContent = mood.name;
+    host.appendChild(head);
+    const grid = document.createElement("div");
+    grid.className = "libgrid";
+    let n = 0;
+    mood.quals.forEach(function(q){
+      if (qs !== "all" && q !== qs) return;
+      [0,1,2,3,4,5,6,7,8,9,10,11].forEach(function(rr){
+        if (r !== null && rr !== r) return;
+        const chip = makeLibChip(rr, q);
+        if (chip){ grid.appendChild(chip); n++; }
       });
-      host.appendChild(b);
     });
-  });
+    if (n) host.appendChild(grid);
+    else host.removeChild(head);
+  };
+  const addPlainGroup = function(qList){
+    const grid = document.createElement("div");
+    grid.className = "libgrid";
+    let n = 0;
+    qList.forEach(function(q){
+      [0,1,2,3,4,5,6,7,8,9,10,11].forEach(function(rr){
+        if (r !== null && rr !== r) return;
+        const chip = makeLibChip(rr, q);
+        if (chip){ grid.appendChild(chip); n++; }
+      });
+    });
+    if (n) host.appendChild(grid);
+  };
+  if (ms === "all" && qs === "all"){
+    MOODS.forEach(addMoodGroup);
+  } else if (ms !== "all"){
+    const mood = MOODS.find(m => m.id === ms);
+    if (mood) addMoodGroup(mood);
+  } else {
+    addPlainGroup(qualsFor(qs));
+  }
   if (!host.children.length){
     const d = document.createElement("div");
     d.className = "seq-empty";
@@ -1501,21 +1584,21 @@ function renderSeq(){
   if (!BUILDER.seq.length){
     const d = document.createElement("div");
     d.className = "seq-empty";
-    d.textContent = "Glisse des accords ici depuis la bibliothèque, ou clique un accord de la bibliothèque pour l'ajouter.";
+    d.textContent = "Ajoute des accords ici depuis la bibliothèque avec le bouton + Ajouter, ou en glissant un accord directement dans cette zone.";
     zone.appendChild(d);
     return;
   }
   BUILDER.seq.forEach(function(c, i){
     const it = document.createElement("div");
     it.className = "seqit" + (i === BUILDER.ci ? " sel" : "") + (BUILDER.playing && i === BUILDER.ci ? " current" : "");
-    it.draggable = true;
-    it.dataset.idx = String(i);
+    it.dataset.uid = String(c.uid);
     it.innerHTML = "<span class='sn'>" + (i + 1) + "</span><b>" + chordLabel(c) + "</b><small>" +
       c.tones.map(t => noteName((c.root + t) % 12)).join(" · ") + "</small>" +
       "<span class='seqctl'><button type='button' data-act='left' title='Déplacer à gauche'>\u2039</button>" +
       "<button type='button' data-act='right' title='Déplacer à droite'>\u203a</button>" +
       "<button type='button' data-act='del' title='Retirer'>\u00d7</button></span>";
     it.addEventListener("click", function(e){
+      if (suppressClick){ suppressClick = false; return; }
       const act = e.target.dataset && e.target.dataset.act;
       stopSeq();
       if (act === "del"){ removeSeq(i); return; }
@@ -1524,10 +1607,6 @@ function renderSeq(){
       BUILDER.ci = i; renderSeq(); renderBuilder();
     });
     it.addEventListener("dblclick", function(){ stopSeq(); removeSeq(i); });
-    it.addEventListener("dragstart", function(e){
-      dragData = { from: "seq", idx: i };
-      try{ e.dataTransfer.setData("text/plain", "seq:" + i); e.dataTransfer.effectAllowed = "move"; }catch(err){}
-    });
     zone.appendChild(it);
   });
 }
@@ -1537,6 +1616,7 @@ function applyInsert(d, idx){
   if (d.from === "lib"){
     const c = makeChord(d.root, d.quality);
     if (!c.voicings.length) return;
+    c.uid = ++BUILDER.uid;
     BUILDER.seq.splice(idx, 0, c);
     BUILDER.ci = idx;
   } else {
@@ -1664,6 +1744,17 @@ function initBuilder(){
     o.value = q; o.textContent = QUALITY_LABEL[q];
     qs.appendChild(o);
   });
+  const msel = el("cMoodSel");
+  msel.innerHTML = "";
+  const om = document.createElement("option");
+  om.value = "all"; om.textContent = "Toutes les ambiances";
+  msel.appendChild(om);
+  MOODS.forEach(function(m){
+    const o = document.createElement("option");
+    o.value = m.id; o.textContent = m.name;
+    msel.appendChild(o);
+  });
+  msel.addEventListener("change", renderLib);
   rs.addEventListener("change", renderLib);
   qs.addEventListener("change", renderLib);
   el("cBpm").addEventListener("input", function(e){ BUILDER.bpm = Number(e.target.value); el("cBpmVal").textContent = BUILDER.bpm + " bpm"; });
@@ -1689,6 +1780,85 @@ function initBuilder(){
     dragData = null;
   });
   document.addEventListener("dragend", function(){ dragData = null; zone.classList.remove("dragover"); });
+
+  /* Deplacement par clic-maintenu-relache (pointeur) */
+  let press = null;
+  zone.addEventListener("pointerdown", function(e){
+    if (e.button !== 0) return;
+    const node = e.target.closest(".seqit");
+    if (!node || e.target.closest(".seqctl")) return;
+    const uid = Number(node.dataset.uid);
+    if (!BUILDER.seq.some(c => c.uid === uid)) return;
+    press = { uid: uid, node: node, x: e.clientX, y: e.clientY, started: false, pid: e.pointerId };
+  });
+  zone.addEventListener("pointermove", function(e){
+    if (!press) return;
+    if (!press.started){
+      if (Math.abs(e.clientX - press.x) < 6 && Math.abs(e.clientY - press.y) < 6) return;
+      press.started = true;
+      press.node.classList.add("dragging");
+      try{ press.node.setPointerCapture(press.pid); }catch(err){}
+    }
+    e.preventDefault();
+    /* Reordonnancement en direct : bande de ligne pour la ligne cible, milieu x dans la ligne */
+    const items = [...zone.querySelectorAll(".seqit")].filter(n => n !== press.node);
+    let ref = null;
+    for (const n of items){
+      const r = n.getBoundingClientRect();
+      if (e.clientY < r.top || e.clientY > r.bottom) continue;
+      if (e.clientX < r.left + r.width / 2){ ref = n; break; }
+    }
+    if (!ref){
+      /* Pas sur une ligne connue : si sous la derniere ligne, aller a la fin */
+      let below = true;
+      for (const n of items){
+        const r = n.getBoundingClientRect();
+        if (e.clientY <= r.bottom){ below = false; break; }
+      }
+      if (below && items.length) zone.appendChild(press.node);
+      else if (!items.length) zone.appendChild(press.node);
+    } else {
+      zone.insertBefore(press.node, ref);
+    }
+    /* Renumeroter */
+    [...zone.querySelectorAll(".seqit")].forEach((n, k) => {
+      const sn = n.querySelector(".sn");
+      if (sn) sn.textContent = String(k + 1);
+    });
+  });
+  function endPress(e){
+    if (!press) return;
+    const wasStarted = press.started;
+    const movedUid = press.uid;
+    const node = press.node;
+    node.classList.remove("dragging");
+    try{ node.releasePointerCapture(press.pid); }catch(err){}
+    press = null;
+    if (wasStarted){
+      const order = [...zone.querySelectorAll(".seqit")].map(n => Number(n.dataset.uid));
+      const byUid = {};
+      BUILDER.seq.forEach(c => { byUid[c.uid] = c; });
+      const newSeq = order.map(u => byUid[u]).filter(Boolean);
+      if (newSeq.length === BUILDER.seq.length){
+        BUILDER.seq = newSeq;
+        const ni = BUILDER.seq.findIndex(c => c.uid === movedUid);
+        if (ni >= 0) BUILDER.ci = ni;
+        suppressClick = true;
+        renderSeq();
+        renderBuilder();
+      } else {
+        renderSeq();
+      }
+    }
+  }
+  zone.addEventListener("pointerup", endPress);
+  zone.addEventListener("pointercancel", function(e){
+    if (!press) return;
+    press.node.classList.remove("dragging");
+    press = null;
+    renderSeq();
+  });
+
   renderLib();
   renderSeq();
   renderBuilder();
