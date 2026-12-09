@@ -167,6 +167,15 @@
   .seqctl button:hover{border-color:var(--accent);color:var(--text)}
   body.light .lib{background:#e7ebf2}
   body.light .seq{background:#e7ebf2}
+  .pop-overlay{position:fixed;inset:0;z-index:80;background:rgba(8,10,14,.62);display:flex;align-items:center;justify-content:center;padding:18px}
+  .chordpop{background:var(--panel);border:1px solid var(--border);border-radius:14px;max-width:440px;width:100%;max-height:88vh;overflow-y:auto;padding:16px 18px;box-shadow:0 12px 48px rgba(0,0,0,.45)}
+  .pop-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+  .pop-head .bigname{font-size:34px;font-weight:800;line-height:1}
+  .pop-head .bigname .bass{font-size:16px;color:var(--muted);font-weight:600}
+  .pop-head .del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:20px;padding:4px 8px;border-radius:6px}
+  .pop-head .del:hover{color:var(--text);background:var(--panel2)}
+  .pop-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .fav-item .flabel{color:var(--muted);font-size:12px}
 </style>
 </head>
 <body>
@@ -351,7 +360,7 @@
       <label class="ctl">Type d'accord <select id="cQualSel"></select></label>
     </div>
     <div class="lib" id="chordLib"></div>
-    <div class="hint">Clique sur un accord (ou le bouton Écouter) pour l'entendre avant de choisir. Le bouton Ajouter l'ajoute à la fin de ta suite, ou glisse-le directement dans la zone « Ma progression », à l'endroit exact où tu veux le placer.</div>
+    <div class="hint">Clique sur un accord pour l'entendre et ouvrir une petite fenêtre avec sa forme et ses notes. Le bouton + Ajouter l'ajoute à la fin de ta suite, ou glisse-le directement dans la zone « Ma progression », à l'endroit exact où tu veux le placer.</div>
   </div>
 </section>
 
@@ -375,7 +384,11 @@
       <label class="ctl" style="justify-content:flex-end">Recommencer
         <button class="btn" id="btnClearSeq">Vider</button>
       </label>
+      <label class="ctl" style="justify-content:flex-end">Garder ta suite
+        <button class="btn" id="btnFavCreate">Ajouter aux favoris</button>
+      </label>
     </div>
+    <div id="favCreateList" style="margin-top:12px"></div>
     <div class="hint">Clique-maintenu puis relâche plus loin pour déplacer un accord où tu veux dans la suite. Clique simplement un accord pour le sélectionner et voir comment le jouer ci-dessous · ‹ et › le déplacent · × le retire · double-clic pour le retirer aussi.</div>
   </div>
 </section>
@@ -403,6 +416,27 @@
     <div class="hint">Rond rouge = fondamentale de l'accord · rond jaune = autres notes. Survole un rond pour voir le doigt. Clique une note pour l'entendre. Utilise « Forme » pour choisir une autre façon de jouer le même accord.</div>
   </div>
 </section>
+</div>
+
+<div id="popOverlay" class="pop-overlay hidden">
+  <div class="chordpop" role="dialog" aria-label="Détails de l'accord">
+    <div class="pop-head">
+      <div class="bigname" id="popName"></div>
+      <button class="del" id="popClose" title="Fermer">×</button>
+    </div>
+    <div class="meta" id="popMeta"></div>
+    <div id="popDiagram" style="margin-top:10px"></div>
+    <div class="nav" style="margin-top:10px">
+      <button class="btn" id="popFormePrev">◀</button>
+      <span class="counter" id="popFormeCounter">Forme 1 / 1</span>
+      <button class="btn" id="popFormeNext">▶</button>
+    </div>
+    <div class="pop-row">
+      <button class="btn" id="popPlay">Écouter</button>
+      <button class="btn primary" id="popAdd">+ Ajouter à la suite</button>
+    </div>
+    <div class="hint">Rond rouge = fondamentale de l'accord · rond jaune = autres notes. Utilise « Forme » pour voir une autre fa\u00e7on de jouer le même accord.</div>
+  </div>
 </div>
 
 <script>
@@ -1428,9 +1462,10 @@ function renderScaleTab(){
     b.className = "schip";
     b.innerHTML = "<b>" + noteName(ch.root) + QUALITY_SUFFIX[ch.quality] + "</b>" + num +
       "<small>" + ch.tones.map(t => noteName((ch.root + t) % 12)).join(" · ") + "</small>";
-    b.title = "Écouter " + noteName(ch.root) + QUALITY_SUFFIX[ch.quality];
+    b.title = "Voir la forme, les notes et écouter " + noteName(ch.root) + QUALITY_SUFFIX[ch.quality];
     b.addEventListener("click", function(){
       playChordNotes(ch.root, ch.tones);
+      openChordPop(ch.root, ch.quality, false);
     });
     box.appendChild(b);
   });
@@ -1498,7 +1533,7 @@ function makeLibChip(r, q){
       stopSeq(); applyInsert({ from: "lib", root: r, quality: q }, BUILDER.seq.length);
     } else {
       stopSeq();
-      strum(c, 0, 1.8, 0.32);
+      openChordPop(r, q, true);
     }
   });
   b.addEventListener("dragstart", function(e){
@@ -1723,6 +1758,133 @@ function renderBuilder(){
   el("bFormeCounter").textContent = "Forme " + ((c.voiSel || 0) % n + 1) + " / " + n;
 }
 
+/* ==================== Petite fenetre accord (forme + notes) ==================== */
+let popChord = null;
+function openChordPop(root, quality, autoplay){
+  const c = makeChord(root, quality);
+  if (!c.voicings.length) return;
+  popChord = c;
+  renderChordPop();
+  el("popOverlay").classList.remove("hidden");
+  if (autoplay) strum(c, 0, 1.8, 0.32);
+}
+function renderChordPop(){
+  const c = popChord;
+  if (!c) return;
+  el("popName").innerHTML = noteName(c.root) + '<span class="bass">' + QUALITY_SUFFIX[c.quality] + "</span>";
+  el("popMeta").innerHTML = QUALITY_LABEL[c.quality] + " \u00b7 notes : " +
+    c.tones.map((t, k) => (k === 0 ? "<b>" + noteName((c.root + t) % 12) + "</b> (tonique)" : noteName((c.root + t) % 12))).join(", ");
+  renderDiagram(c, "popDiagram");
+  const n = c.voicings.length;
+  el("popFormePrev").classList.toggle("hidden", n < 2);
+  el("popFormeNext").classList.toggle("hidden", n < 2);
+  el("popFormeCounter").classList.toggle("hidden", n < 2);
+  el("popFormeCounter").textContent = "Forme " + ((c.voiSel || 0) % n + 1) + " / " + n;
+}
+function closeChordPop(){
+  el("popOverlay").classList.add("hidden");
+  popChord = null;
+}
+
+/* ==================== Favoris du createur ==================== */
+const FAVC_KEY = "guitare-favoris-createur";
+let memFavC = null;
+function loadFavC(){
+  if (memFavC) return memFavC.slice();
+  try{ return JSON.parse(localStorage.getItem(FAVC_KEY) || "[]"); }catch(e){ return []; }
+}
+function storeFavC(f){
+  memFavC = f.slice();
+  try{ localStorage.setItem(FAVC_KEY, JSON.stringify(f)); }catch(e){}
+}
+function saveFavC(){
+  if (!BUILDER.seq.length) return;
+  stopSeq();
+  const sig = BUILDER.seq.map(c => c.root + ":" + c.quality).join("|");
+  const favs = loadFavC();
+  if (favs.some(f => f.seq.map(c => c.root + ":" + c.quality).join("|") === sig)) return;
+  favs.unshift({
+    name: BUILDER.seq.map(c => chordLabel(c)).join(" \u00b7 "),
+    bpm: BUILDER.bpm,
+    beats: BUILDER.beats,
+    vois: BUILDER.seq.map(c => c.voiSel || 0),
+    seq: BUILDER.seq.map(c => ({ root: c.root, quality: c.quality })),
+  });
+  storeFavC(favs);
+  renderFavC();
+}
+function loadFavCSeq(fv){
+  stopSeq();
+  BUILDER.seq = fv.seq
+    .map(function(d){ const c = makeChord(d.root, d.quality); return c.voicings.length ? c : null; })
+    .filter(Boolean);
+  BUILDER.seq.forEach(function(c){ c.uid = ++BUILDER.uid; });
+  BUILDER.bpm = fv.bpm || 90;
+  BUILDER.beats = fv.beats || 4;
+  BUILDER.ci = 0;
+  el("cBpm").value = String(BUILDER.bpm);
+  el("cBpmVal").textContent = BUILDER.bpm + " bpm";
+  el("cBeatsSel").value = String(BUILDER.beats);
+  if (fv.vois){
+    BUILDER.seq.forEach(function(c, i){
+      if (fv.vois[i] != null && c.voicings.length) c.voiSel = fv.vois[i] % c.voicings.length;
+    });
+  }
+  renderSeq();
+  renderBuilder();
+  renderFavC();
+}
+function renderFavC(){
+  const box = el("favCreateList");
+  box.innerHTML = "";
+  const favs = loadFavC();
+  if (!favs.length){
+    const d = document.createElement("div");
+    d.className = "hint";
+    d.style.marginTop = "0";
+    d.textContent = "Aucune progression gard\u00e9e pour l'instant \u2014 construis une suite qui te pla\u00eet puis clique \u00ab Ajouter aux favoris \u00bb.";
+    box.appendChild(d);
+    return;
+  }
+  favs.forEach(function(fv, i){
+    const item = document.createElement("div");
+    item.className = "fav-item";
+    const nm = document.createElement("span");
+    nm.className = "fname";
+    nm.textContent = fv.name;
+    const key = document.createElement("span");
+    key.className = "fkey";
+    key.textContent = fv.bpm + " bpm";
+    const meta = document.createElement("span");
+    meta.className = "fnote";
+    meta.textContent = fv.seq.length + " accord" + (fv.seq.length > 1 ? "s" : "");
+    const load = document.createElement("button");
+    load.className = "btn";
+    load.textContent = "Charger";
+    load.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      loadFavCSeq(fv);
+    });
+    const del = document.createElement("button");
+    del.className = "del";
+    del.title = "Supprimer";
+    del.textContent = "\u2715";
+    del.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      const f = loadFavC();
+      f.splice(i, 1);
+      storeFavC(f);
+      renderFavC();
+    });
+    item.appendChild(nm);
+    item.appendChild(key);
+    item.appendChild(meta);
+    item.appendChild(load);
+    item.appendChild(del);
+    box.appendChild(item);
+  });
+}
+
 function initBuilder(){
   const rs = el("cRootSel");
   rs.innerHTML = "";
@@ -1761,6 +1923,7 @@ function initBuilder(){
   el("cBeatsSel").addEventListener("change", function(e){ stopSeq(); BUILDER.beats = Number(e.target.value); });
   el("btnPlayCreate").addEventListener("click", function(){ if (BUILDER.playing) stopSeq(); else playSeq(); });
   el("btnClearSeq").addEventListener("click", function(){ stopSeq(); BUILDER.seq = []; BUILDER.ci = 0; renderSeq(); renderBuilder(); });
+  el("btnFavCreate").addEventListener("click", saveFavC);
   el("bPrev").addEventListener("click", function(){ stopSeq(); if (BUILDER.seq.length){ BUILDER.ci = (BUILDER.ci - 1 + BUILDER.seq.length) % BUILDER.seq.length; renderSeq(); renderBuilder(); } });
   el("bNext").addEventListener("click", function(){ stopSeq(); if (BUILDER.seq.length){ BUILDER.ci = (BUILDER.ci + 1) % BUILDER.seq.length; renderSeq(); renderBuilder(); } });
   el("bFormePrev").addEventListener("click", function(){ stepFormeBuilder(-1); });
@@ -1852,6 +2015,29 @@ function initBuilder(){
     }
   }
   zone.addEventListener("pointerup", endPress);
+
+  /* Petite fenetre accord */
+  el("popClose").addEventListener("click", closeChordPop);
+  el("popOverlay").addEventListener("click", function(e){ if (e.target === el("popOverlay")) closeChordPop(); });
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape" && !el("popOverlay").classList.contains("hidden")) closeChordPop(); });
+  el("popPlay").addEventListener("click", function(){ stopSeq(); if (popChord) strum(popChord, 0, 1.8, 0.32); });
+  el("popAdd").addEventListener("click", function(){
+    if (!popChord) return;
+    stopSeq();
+    applyInsert({ from: "lib", root: popChord.root, quality: popChord.quality }, BUILDER.seq.length);
+    closeChordPop();
+    if (el("pageCreate").classList.contains("hidden")) switchTab("create");
+  });
+  el("popFormePrev").addEventListener("click", function(){
+    if (!popChord || popChord.voicings.length < 2) return;
+    popChord.voiSel = ((popChord.voiSel || 0) - 1 + popChord.voicings.length) % popChord.voicings.length;
+    renderChordPop();
+  });
+  el("popFormeNext").addEventListener("click", function(){
+    if (!popChord || popChord.voicings.length < 2) return;
+    popChord.voiSel = ((popChord.voiSel || 0) + 1) % popChord.voicings.length;
+    renderChordPop();
+  });
   zone.addEventListener("pointercancel", function(e){
     if (!press) return;
     press.node.classList.remove("dragging");
@@ -1862,6 +2048,7 @@ function initBuilder(){
   renderLib();
   renderSeq();
   renderBuilder();
+  renderFavC();
 }
 function stepFormeBuilder(dir){
   const c = BUILDER.seq[BUILDER.ci];
