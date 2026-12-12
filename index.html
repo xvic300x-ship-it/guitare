@@ -406,6 +406,15 @@
       <span class="counter" id="bFormeCounter">Forme 1 / 1</span>
       <button class="btn" id="bFormeNext">▶</button>
     </div>
+    <div id="bFormes" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px"></div>
+    <div class="row" style="margin-top:8px">
+      <label class="ctl">Rapprocher
+        <button class="btn" id="bFormeProche" title="Choisit pour cet accord la forme la plus proche de celle de l'accord voisin">À côté du voisin</button>
+      </label>
+      <label class="ctl">Confort
+        <button class="btn" id="bFormeAligner" title="Choisit pour chaque accord de la suite la forme la plus proche de la précédente, pour limiter les déplacements de main">Aligner toute la suite</button>
+      </label>
+    </div>
     <div class="now">
       <div>
         <div class="bigname" id="bName"></div>
@@ -414,7 +423,7 @@
       <div id="bDiagram"></div>
     </div>
     <div class="fb-wrap" style="margin-top:14px"><div id="bBoard"></div></div>
-    <div class="hint">Rond rouge = fondamentale de l'accord · rond jaune = autres notes. Survole un rond pour voir le doigt. Clique une note pour l'entendre. Utilise « Forme » pour choisir une autre façon de jouer le même accord.</div>
+    <div class="hint">Rond rouge = fondamentale de l'accord · rond jaune = autres notes. Clique une forme dans la liste (Frette N) pour la choisir, ou « À côté du voisin » / « Aligner toute la suite » pour que les accords se suivent sans grands déplacements de main.</div>
   </div>
 </section>
 </div>
@@ -1785,6 +1794,7 @@ function renderBuilder(){
     el("bName").textContent = "—";
     el("bMeta").innerHTML = "Ajoute des accords dans « Ma progression » pour voir les doigts ici.";
     el("bDiagram").innerHTML = "";
+    el("bFormes").innerHTML = "";
     buildBoard(el("bBoard"), function(){ return null; });
     el("bFormePrev").classList.add("hidden");
     el("bFormeNext").classList.add("hidden");
@@ -1797,6 +1807,12 @@ function renderBuilder(){
   bits.push(QUALITY_LABEL[c.quality]);
   bits.push("notes : " + c.tones.map((t, k) => (k === 0 ? "<b>" + noteName((c.root + t) % 12) + "</b> (tonique)" : noteName((c.root + t) % 12))).join(", "));
   if (v) bits.push("position : frette <b>" + v.base + "</b> · " + voicingLabel(v));
+  if (BUILDER.seq.length > 1){
+    const pi = (BUILDER.ci - 1 + BUILDER.seq.length) % BUILDER.seq.length;
+    const ni = (BUILDER.ci + 1) % BUILDER.seq.length;
+    if (pi !== BUILDER.ci){ const pv = currentVoicing(BUILDER.seq[pi]); if (pv) bits.push("voisin précédent : frette " + pv.base); }
+    if (ni !== BUILDER.ci){ const nv = currentVoicing(BUILDER.seq[ni]); if (nv) bits.push("suivant : frette " + nv.base); }
+  }
   el("bMeta").innerHTML = bits.join(" · ");
   renderDiagram(c, "bDiagram");
   const map = {};
@@ -1817,6 +1833,21 @@ function renderBuilder(){
   el("bFormeNext").classList.toggle("hidden", n < 2);
   el("bFormeCounter").classList.toggle("hidden", n < 2);
   el("bFormeCounter").textContent = "Forme " + ((c.voiSel || 0) % n + 1) + " / " + n;
+  const bfx = el("bFormes");
+  bfx.innerHTML = "";
+  c.voicings.forEach(function(vv, i){
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "schip" + (i === (c.voiSel || 0) ? " selected" : "");
+    b.innerHTML = "Frette " + vv.base + " · " + (vv.kind === "p" ? ICON_BOOK : FORM_NAMES[vv.rootString]);
+    b.title = "Choisir cette forme pour " + chordLabel(c);
+    b.addEventListener("click", function(){
+      stopSeq();
+      c.voiSel = i;
+      renderBuilder();
+    });
+    bfx.appendChild(b);
+  });
 }
 
 /* ==================== Petite fenetre accord (forme + notes) ==================== */
@@ -1862,10 +1893,13 @@ function saveFavC(){
   if (!BUILDER.seq.length) return;
   stopSeq();
   const sig = BUILDER.seq.map(c => c.root + ":" + c.quality).join("|");
-  const favs = loadFavC();
-  if (favs.some(f => f.seq.map(c => c.root + ":" + c.quality).join("|") === sig)) return;
+  const favs = loadFavC().filter(f => f.seq.map(c => c.root + ":" + c.quality).join("|") !== sig);
+  const now = new Date();
+  const dateStr = now.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" }) +
+    " " + now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
   favs.unshift({
     name: BUILDER.seq.map(c => chordLabel(c)).join(" \u00b7 "),
+    date: dateStr,
     bpm: BUILDER.bpm,
     beats: BUILDER.beats,
     vois: BUILDER.seq.map(c => c.voiSel || 0),
@@ -1918,7 +1952,7 @@ function renderFavC(){
     key.textContent = fv.bpm + " bpm";
     const meta = document.createElement("span");
     meta.className = "fnote";
-    meta.textContent = fv.seq.length + " accord" + (fv.seq.length > 1 ? "s" : "");
+    meta.textContent = fv.seq.length + " accord" + (fv.seq.length > 1 ? "s" : "") + (fv.date ? " · " + fv.date : "");
     const load = document.createElement("button");
     load.className = "btn";
     load.textContent = "Charger";
@@ -1989,6 +2023,39 @@ function initBuilder(){
   el("bNext").addEventListener("click", function(){ stopSeq(); if (BUILDER.seq.length){ BUILDER.ci = (BUILDER.ci + 1) % BUILDER.seq.length; renderSeq(); renderBuilder(); } });
   el("bFormePrev").addEventListener("click", function(){ stepFormeBuilder(-1); });
   el("bFormeNext").addEventListener("click", function(){ stepFormeBuilder(1); });
+  el("bFormeProche").addEventListener("click", function(){
+    stopSeq();
+    const c = BUILDER.seq[BUILDER.ci];
+    if (!c || BUILDER.seq.length < 2 || !c.voicings.length) return;
+    const ref = BUILDER.ci > 0 ? BUILDER.seq[BUILDER.ci - 1] : BUILDER.seq[BUILDER.seq.length - 1];
+    const rv = currentVoicing(ref);
+    if (!rv) return;
+    let best = 0, bd = Infinity;
+    c.voicings.forEach(function(vv, i){
+      const d = Math.abs(vv.base - rv.base);
+      if (d < bd){ bd = d; best = i; }
+    });
+    c.voiSel = best;
+    renderBuilder();
+  });
+  el("bFormeAligner").addEventListener("click", function(){
+    stopSeq();
+    if (BUILDER.seq.length < 2) return;
+    let prevBase = null;
+    BUILDER.seq.forEach(function(cc){
+      if (!cc.voicings.length) return;
+      if (prevBase == null){ prevBase = cc.voicings[cc.voiSel || 0].base; return; }
+      let best = 0, bd = Infinity;
+      cc.voicings.forEach(function(vv, i){
+        const d = Math.abs(vv.base - prevBase);
+        if (d < bd){ bd = d; best = i; }
+      });
+      cc.voiSel = best;
+      prevBase = cc.voicings[best].base;
+    });
+    renderSeq();
+    renderBuilder();
+  });
   const zone = el("seqZone");
   zone.addEventListener("dragover", function(e){
     if (!dragData) return;
