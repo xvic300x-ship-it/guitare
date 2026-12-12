@@ -168,6 +168,7 @@
   body.light .lib{background:#e7ebf2}
   body.light .seq{background:#e7ebf2}
   .pop-overlay{position:fixed;inset:0;z-index:80;background:rgba(8,10,14,.62);display:flex;align-items:center;justify-content:center;padding:18px}
+  .pop-overlay.hidden{display:none}
   .chordpop{background:var(--panel);border:1px solid var(--border);border-radius:14px;max-width:440px;width:100%;max-height:88vh;overflow-y:auto;padding:16px 18px;box-shadow:0 12px 48px rgba(0,0,0,.45)}
   .pop-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
   .pop-head .bigname{font-size:34px;font-weight:800;line-height:1}
@@ -1462,10 +1463,9 @@ function renderScaleTab(){
     b.className = "schip";
     b.innerHTML = "<b>" + noteName(ch.root) + QUALITY_SUFFIX[ch.quality] + "</b>" + num +
       "<small>" + ch.tones.map(t => noteName((ch.root + t) % 12)).join(" · ") + "</small>";
-    b.title = "Voir la forme, les notes et écouter " + noteName(ch.root) + QUALITY_SUFFIX[ch.quality];
+    b.title = "Écouter " + noteName(ch.root) + QUALITY_SUFFIX[ch.quality];
     b.addEventListener("click", function(){
       playChordNotes(ch.root, ch.tones);
-      openChordPop(ch.root, ch.quality, false);
     });
     box.appendChild(b);
   });
